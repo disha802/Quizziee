@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizMaison</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400..800&display=swap">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Newsreader", Georgia, serif; font-size: 1.1rem; font-weight: 500; min-height: 100vh; background: #f4f3f8; color: #222; }
+  body.game { color: #fff; background: radial-gradient(circle at 50% 0%, #6a2c78 0%, #3b1142 45%, #1e0723 100%) fixed; }
+  main { max-width: 1000px; margin: 0 auto; padding: 20px 16px 60px; }
+  body.game main { max-width: 1200px; }
+  .narrow { max-width: 560px; margin: 0 auto; }
+  h1 { margin: 8px 0 16px; font-size: 1.8rem; }
+  body.game h1 { text-align: center; font-size: 2.2rem; margin-top: 5vh; }
+  .brand { color: #8854c0; font-weight: 800; font-size: 1.9rem; margin: 0; }
+  .topbar { background: #fff; border: 1px solid #e4e1ec; border-radius: 14px; padding: 12px 18px; margin-bottom: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .grid .card { margin: 0; }
+  .cover { height: 90px; border-radius: 10px; margin-bottom: 12px; background: linear-gradient(135deg, #8854c0, #461a50); color: #fff; font-size: 2.6rem; font-weight: 800; display: grid; place-items: center; }
+  .card { background: #fff; color: #222; border: 1px solid #e4e1ec; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .spread { justify-content: space-between; }
+  .center { justify-content: center; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer; background: #ece9f3; color: #222; box-shadow: 0 3px 0 #0003; }
+  button:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+  button.primary { background: #8854c0; color: #fff; }
+  button.go { background: #00875a; color: #fff; font-size: 1.4rem; padding: 14px; width: 100%; }
+  button.danger { background: #fde3e3; color: #a31515; }
+  button:disabled { cursor: default; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid #ffc83d; outline-offset: 2px; }
+  input, textarea, select { font: inherit; padding: 10px; border: 2px solid #d8d4e3; border-radius: 10px; background: #fff; color: #222; }
+  input[type=text], textarea { width: 100%; }
+  label { font-weight: 700; }
+  .muted { opacity: .7; font-size: .9rem; }
+  .pill { background: #0006; border-radius: 10px; padding: 8px 14px; font-weight: 700; }
+  .bar { height: 8px; background: #ffffff26; border-radius: 4px; overflow: hidden; margin: 12px 0; }
+  .bar div { height: 100%; background: #b57ee8; width: 100%; }
+  .board { background: #0005; border-radius: 18px; padding: 12px; }
+  .question { min-height: 32vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; font-size: clamp(1.4rem, 3.5vw, 2.2rem); padding: 20px; overflow-wrap: anywhere; }
+  .opts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+  .opt { position: relative; min-height: 32vh; color: #fff; font-size: 1.5rem; overflow-wrap: anywhere; border-radius: 14px; box-shadow: 0 6px 0 #0006; }
+  .opt:hover:not(:disabled) { filter: brightness(1.12); }
+  .opt[data-key]::after { content: attr(data-key); position: absolute; top: 8px; right: 8px; font-size: .85rem; background: #0004; border-radius: 6px; padding: 2px 8px; }
+  .opt.c0 { background: #2d70ae; } .opt.c1 { background: #23828a; } .opt.c2 { background: #a96f0c; } .opt.c3 { background: #c2415b; }
+  .opt.right { background: #00875a; outline: 4px solid #fff; }
+  .opt.wrong { background: #c0262d; }
+  .opt.dim { opacity: .3; }
+  @media (max-width: 640px) { .opts { grid-auto-flow: row; } .opt { min-height: 76px; font-size: 1.2rem; } .question { min-height: 24vh; } }
+  .typed { max-width: 640px; margin: 0 auto; }
+  .typed input[type=text] { font-size: 1.3rem; text-align: center; }
+  .feedback { text-align: center; font-size: 1.3rem; font-weight: 800; border-radius: 12px; padding: 14px; margin: 14px 0; }
+  .feedback:empty { display: none; }
+  .feedback.good { background: #00875a; }
+  .feedback.bad { background: #c0262d; }
+  .big { font-size: 3.4rem; font-weight: 800; text-align: center; color: #8854c0; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; text-align: center; }
+  .stats div { background: #f4f3f8; border-radius: 10px; padding: 10px; }
+  .stats b { display: block; font-size: 1.6rem; }
+  .ok { color: #00754e; } .no { color: #b3261e; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+const app = document.getElementById("app");
+const KEY = "quizmaison.v1";
+let timer = null, keyHandler = null;
+
+/* ---------- helpers ---------- */
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k in el) el[k] = v;
+    else el.setAttribute(k, v);
+  }
+  el.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false));
+  return el;
+}
+function screen(...nodes) {
+  document.body.className = "";
+  clearInterval(timer);
+  keyHandler = null;
+  app.replaceChildren(...nodes.filter(Boolean));
+  window.scrollTo(0, 0);
+}
+document.addEventListener("keydown", e => keyHandler && keyHandler(e));
+const gameScreen = (...nodes) => { screen(...nodes); document.body.className = "game"; };
+const btn = (text, onclick, cls = "") => h("button", { type: "button", className: cls, onclick }, text);
+const uid = () => Math.random().toString(36).slice(2, 10);
+const shuffle = a => {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+
+/* ---------- sounds (generated here, so there are no audio files) ---------- */
+const SOUND_KEY = "quizmaison.sound";
+let soundOn = true, audio = null;
+try { soundOn = localStorage.getItem(SOUND_KEY) !== "off"; } catch {}
+// Browsers only allow audio after a click or key press, so this is first called from "Start".
+function audioContext() {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!soundOn || !Context) return null;
+  audio = audio || new Context();
+  if (audio.state === "suspended") audio.resume();
+  return audio;
+}
+function tone(freq, delay, length, wave, volume) {
+  const ctx = audioContext();
+  if (!ctx) return;
+  const start = ctx.currentTime + delay, osc = ctx.createOscillator(), gain = ctx.createGain();
+  osc.type = wave;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + length);
+}
+function playSound(right) {
+  if (right) [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.09, 0.35, "triangle", 0.25));
+  else [220, 164.81].forEach((f, i) => tone(f, i * 0.18, 0.3, "sawtooth", 0.14));
+}
+function soundButton() {
+  const label = () => soundOn ? "🔔 Sound on" : "🔕 Sound off";
+  const b = btn(label(), () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch {}
+    b.textContent = label();
+    audioContext();
+  });
+  return b;
+}
+
+/* ---------- data ---------- */
+const SAMPLE = {
+  id: "sample", title: "Le français : les bases", time: 30, questions: [
+    { type: "choice", q: "Comment dit-on « apple » en français ?", answers: ["la pomme", "la poire", "la pêche", "la prune"] },
+    { type: "choice", q: "Nous ___ au cinéma.", answers: ["allons", "allez", "vont", "vais"] },
+    { type: "choice", q: "« Maison » est un nom féminin.", answers: ["Vrai", "Faux"] },
+    { type: "type", q: "Conjuguez « être » : tu ___", answers: ["es"] },
+    { type: "type", q: "Translate into French: school", answers: ["l'école", "une école", "école"] }
+  ]
+};
+
+/* In a "choice" question the first answer is the correct one (options are shuffled during play).
+   In a "type" question every answer is accepted. */
+function clean(raw) {
+  if (!raw || !Array.isArray(raw.questions)) throw new Error("Not a quiz");
+  const questions = raw.questions.map(x => ({
+    type: x.type === "type" ? "type" : "choice",
+    q: String(x.q || "").trim(),
+    answers: (Array.isArray(x.answers) ? x.answers : []).map(a => String(a).trim()).filter(Boolean).slice(0, x.type === "type" ? 10 : 4)
+  })).filter(x => x.q && x.answers.length >= (x.type === "type" ? 1 : 2));
+  return {
+    id: String(raw.id || uid()),
+    title: String(raw.title || "Untitled quiz").slice(0, 120),
+    time: [0, 15, 30, 60, 90].includes(Number(raw.time)) ? Number(raw.time) : 30,
+    questions
+  };
+}
+function load() {
+  try {
+    const stored = localStorage.getItem(KEY);
+    return stored ? JSON.parse(stored).map(clean) : [clean(SAMPLE)];
+  } catch { return [clean(SAMPLE)]; }
+}
+function save(list) {
+  try { localStorage.setItem(KEY, JSON.stringify(list)); }
+  catch { alert("Your browser would not save. Use Export to keep a copy."); }
+}
+let quizzes = load();
+
+/* ---------- share links: the whole quiz lives after the # ---------- */
+const toB64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+async function encodeQuiz(quiz) {
+  const bytes = new TextEncoder().encode(JSON.stringify({ title: quiz.title, time: quiz.time, questions: quiz.questions }));
+  return window.CompressionStream ? "z" + toB64(await pipe(bytes, new CompressionStream("deflate-raw"))) : "j" + toB64(bytes);
+}
+async function decodeQuiz(code) {
+  let bytes = fromB64(code.slice(1));
+  if (code[0] === "z") bytes = await pipe(bytes, new DecompressionStream("deflate-raw"));
+  return clean(JSON.parse(new TextDecoder().decode(bytes)));
+}
+
+/* ---------- teacher: library ---------- */
+function home() {
+  const file = h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: importFile });
+  screen(
+    h("header", { className: "row spread topbar" },
+      h("h1", { className: "brand" }, "QuizMaison"),
+      h("div", { className: "row" },
+        btn("+ New quiz", () => edit({ id: uid(), title: "", time: 30, questions: [] }), "primary"),
+        btn("Import", () => file.click()),
+        btn("Export all (backup)", exportAll), file)),
+    h("h2", {}, "My library"),
+    quizzes.length ? h("div", { className: "grid" }, quizzes.map(quizCard)) : h("p", {}, "No quizzes yet. Make your first one."),
+    h("p", { className: "muted" }, "Quizzes are saved in this browser only. Export a backup now and then.")
+  );
+}
+function quizCard(quiz) {
+  return h("div", { className: "card" },
+    h("div", { className: "cover", "aria-hidden": "true" }, [...quiz.title][0].toUpperCase()),
+    h("h3", { style: "margin:0 0 4px" }, quiz.title),
+    h("p", { className: "muted", style: "margin:0 0 12px" }, `${quiz.questions.length} questions · ${quiz.time ? quiz.time + " s each" : "no timer"}`),
+    h("div", { className: "row" },
+      btn("Play", () => lobby(quiz, false), "primary"),
+      btn("Share with students", () => share(quiz)),
+      btn("Edit", () => edit(structuredClone(quiz))),
+      btn("Delete", () => {
+        if (!confirm(`Delete "${quiz.title}"?`)) return;
+        quizzes = quizzes.filter(q => q.id !== quiz.id); save(quizzes); home();
+      }, "danger")));
+}
+function exportAll() {
+  const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(quizzes, null, 2)], { type: "application/json" })), download: "quizmaison-backup.json" });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+async function importFile(e) {
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    const added = [].concat(data).map(clean).map(q => ({ ...q, id: uid() }));
+    quizzes = quizzes.concat(added); save(quizzes); home();
+  } catch { alert("That file is not a QuizMaison backup."); }
+}
+async function share(quiz) {
+  const link = location.href.split("#")[0] + "#q=" + await encodeQuiz(quiz);
+  const box = h("textarea", { rows: 5, readOnly: true, value: link, onfocus: e => e.target.select() });
+  const status = h("span", { role: "status" });
+  const local = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname);
+  screen(
+    h("h1", {}, "Share: " + quiz.title),
+    h("div", { className: "card" },
+      local ? h("p", { className: "no" }, "This link only works on your computer. Open your GitHub Pages or Vercel site and share from there.") : null,
+      h("p", {}, "Send this link to your students:"),
+      box,
+      h("div", { className: "row" },
+        btn("Copy link", async () => {
+          try { await navigator.clipboard.writeText(link); status.textContent = "Copied."; }
+          catch { box.select(); status.textContent = "Press Ctrl+C to copy."; }
+        }, "primary"),
+        btn("Back", home), status),
+      h("p", { className: "muted" }, "The quiz is stored inside the link. If you edit the quiz, send a new link."))
+  );
+}
+
+/* ---------- teacher: editor ---------- */
+function edit(quiz) {
+  const list = h("div");
+  const title = h("input", { type: "text", id: "title", value: quiz.title, placeholder: "e.g. Les verbes en -er", oninput: e => quiz.title = e.target.value });
+  const time = h("select", { id: "time", onchange: e => quiz.time = Number(e.target.value) },
+    [0, 15, 30, 60, 90].map(s => h("option", { value: s, selected: s === quiz.time }, s ? s + " seconds" : "No timer")));
+
+  function draw() {
+    list.replaceChildren(...quiz.questions.map((item, i) => {
+      const isChoice = item.type === "choice";
+      const fields = isChoice
+        ? [0, 1, 2, 3].map(n => h("input", {
+            type: "text", value: item.answers[n] || "",
+            placeholder: n === 0 ? "Correct answer" : n === 1 ? "Wrong answer" : "Wrong answer (optional)",
+            "aria-label": n === 0 ? "Correct answer" : "Wrong answer " + n,
+            style: "margin-bottom:6px;" + (n === 0 ? "border-color:#178a3a" : ""),
+            oninput: e => item.answers[n] = e.target.value
+          }))
+        : [h("input", { type: "text", value: item.answers.join(" / "), placeholder: "Accepted answers, separated by /", "aria-label": "Accepted answers",
+            oninput: e => item.answers = e.target.value.split("/") })];
+      return h("div", { className: "card" },
+        h("div", { className: "row spread" },
+          h("label", {}, "Question " + (i + 1)),
+          h("div", { className: "row" },
+            h("select", { "aria-label": "Question type", onchange: e => { item.type = e.target.value; draw(); } },
+              h("option", { value: "choice", selected: isChoice }, "Multiple choice"),
+              h("option", { value: "type", selected: !isChoice }, "Type the answer")),
+            btn("Remove", () => { quiz.questions.splice(i, 1); draw(); }, "danger"))),
+        h("p", {}, h("input", { type: "text", value: item.q, placeholder: "Question", "aria-label": "Question text", oninput: e => item.q = e.target.value })),
+        fields);
+    }));
+  }
+
+  const bulk = h("textarea", { rows: 5, "aria-label": "Questions to paste", placeholder: "One question per line:\nQuestion | correct answer | wrong | wrong | wrong\nQuestion | typed answer" });
+  function addBulk() {
+    let added = 0;
+    for (const line of bulk.value.split("\n")) {
+      const [q, ...answers] = line.split(line.includes("\t") ? "\t" : "|").map(s => s.trim());
+      const filled = answers.filter(Boolean);
+      if (!q || !filled.length) continue;
+      quiz.questions.push(filled.length === 1
+        ? { type: "type", q, answers: filled[0].split("/").map(s => s.trim()) }
+        : { type: "choice", q, answers: filled.slice(0, 4) });
+      added++;
+    }
+    if (added) { bulk.value = ""; draw(); } else alert("No questions found. Separate the parts with |");
+  }
+
+  function done() {
+    const result = clean(quiz);
+    const dropped = quiz.questions.length - result.questions.length;
+    if (!quiz.title.trim()) return alert("Give the quiz a title.");
+    if (!result.questions.length) return alert("Add at least one complete question.");
+    if (dropped && !confirm(`${dropped} incomplete question(s) will be removed. Save anyway?`)) return;
+    const at = quizzes.findIndex(q => q.id === result.id);
+    if (at >= 0) quizzes[at] = result; else quizzes.push(result);
+    save(quizzes); home();
+  }
+
+  draw();
+  screen(
+    h("h1", {}, "Edit quiz"),
+    h("div", { className: "card" },
+      h("label", { htmlFor: "title" }, "Title"), title,
+      h("p", { className: "row" }, h("label", { htmlFor: "time" }, "Time per question"), time)),
+    list,
+    h("p", {}, btn("+ Add question", () => { quiz.questions.push({ type: "choice", q: "", answers: [] }); draw(); })),
+    h("details", { className: "card" },
+      h("summary", {}, "Paste many questions at once (also works from Excel or Sheets)"),
+      h("p", {}, bulk), btn("Add these", addBulk)),
+    h("div", { className: "row" }, btn("Save quiz", done, "primary"), btn("Cancel", home))
+  );
+}
+
+/* ---------- playing ---------- */
+function lobby(quiz, student) {
+  if (!quiz.questions.length) return alert("This quiz has no questions.");
+  const name = h("input", { type: "text", id: "name", maxLength: 40, autocomplete: "off" });
+  gameScreen(
+    h("h1", {}, quiz.title),
+    h("form", { className: "card narrow", onsubmit: e => { e.preventDefault(); play(quiz, name.value.trim(), student); } },
+      h("p", {}, `${quiz.questions.length} questions · ${quiz.time ? quiz.time + " seconds each" : "no timer"}`),
+      h("label", { htmlFor: "name" }, "Your name"), name,
+      h("p", {}, h("button", { type: "submit", className: "go" }, "Start")),
+      student ? null : btn("Back", home))
+  );
+  name.required = student;
+  name.focus();
+}
+
+const normal = s => s.normalize("NFC").toLocaleLowerCase("fr").replace(/[’‘]/g, "'").replace(/\s+/g, " ").replace(/\s*[.!?]+$/, "").trim();
+const noAccents = s => normal(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe");
+
+function speak(text) {
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/_+/g, " ... "));
+  u.lang = "fr-FR";
+  speechSynthesis.speak(u);
+}
+
+function play(quiz, name, student, only) {
+  audioContext();
+  const order = shuffle(only || quiz.questions);
+  const results = [];
+  let index = 0, score = 0, streak = 0;
+
+  function ask() {
+    const item = order[index];
+    const started = Date.now();
+    let answered = false;
+    const fill = h("div");
+    const feedback = h("div", { className: "feedback", role: "status" });
+    const next = h("div", { className: "row center" });
+    let controls, buttons = [], input;
+
+    if (item.type === "choice") {
+      const options = item.answers.length > 2 ? shuffle(item.answers) : item.answers.slice().sort().reverse();
+      buttons = options.map((text, n) => {
+        const b = btn(text, () => submit(text), "opt c" + n);
+        b.dataset.key = n + 1;
+        b.dataset.value = text;
+        return b;
+      });
+      controls = h("div", { className: "opts" }, buttons);
+    } else {
+      input = h("input", { type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: false, "aria-label": "Your answer" });
+      const accents = h("div", { className: "row", style: "margin:8px 0" }, [..."éèêàâçîïôùûœ"].map(c =>
+        btn(c, () => { input.setRangeText(c, input.selectionStart, input.selectionEnd, "end"); input.focus(); })));
+      const send = h("button", { type: "submit", className: "primary" }, "Answer");
+      buttons = [...accents.children, send];
+      controls = h("form", { className: "card typed", onsubmit: e => { e.preventDefault(); if (input.value.trim()) submit(input.value); } }, input, accents, send);
+    }
+
+    function submit(given) {
+      if (answered) return;
+      answered = true;
+      clearInterval(timer);
+      const right = item.type === "choice" ? given === item.answers[0]
+        : given !== null && item.answers.some(a => normal(a) === normal(given));
+      const accentSlip = !right && item.type === "type" && given !== null && item.answers.some(a => noAccents(a) === noAccents(given));
+      let points = 0;
+      if (right) {
+        streak++;
+        const left = quiz.time ? Math.max(0, 1 - (Date.now() - started) / (quiz.time * 1000)) : 1;
+        points = 600 + Math.round(400 * left) + 100 * Math.min(streak - 1, 5);
+      } else streak = 0;
+      score += points;
+      results.push({ item, given, right });
+
+      buttons.forEach(b => {
+        b.disabled = true;
+        if (item.type !== "choice") return;
+        if (b.dataset.value === item.answers[0]) b.classList.add("right");
+        else b.classList.add(b.dataset.value === given ? "wrong" : "dim");
+      });
+      if (input) input.disabled = true;
+      feedback.classList.add(right ? "good" : "bad");
+      playSound(right);
+      scoreBox.textContent = "Score: " + score;
+      feedback.textContent = right ? `Bravo ! +${points}` + (streak > 1 ? ` · ${streak} in a row` : "")
+        : (given === null ? "Time's up. " : accentSlip ? "Almost! Check the accents. " : "Not quite. ") + "Answer: " + item.answers[0];
+      const go = btn(index + 1 < order.length ? "Next" : "See my score", () => { index++; index < order.length ? ask() : finish(); }, "primary");
+      next.append(go);
+      go.focus();
+    }
+
+    const scoreBox = h("strong", { className: "pill" }, "Score: " + score);
+    gameScreen(
+      h("div", { className: "row spread" },
+        h("span", { className: "pill" }, `${index + 1} / ${order.length}`),
+        h("div", { className: "row" }, soundButton(), scoreBox)),
+      quiz.time ? h("div", { className: "bar" }, fill) : null,
+      h("div", { className: "board" },
+        h("div", { className: "question" }, h("div", {}, item.q),
+          window.speechSynthesis ? h("button", { type: "button", title: "Read aloud in French", "aria-label": "Read aloud in French", onclick: () => speak(item.q) }, "🔊") : null),
+        controls),
+      feedback, next
+    );
+    if (input) input.focus();
+    keyHandler = e => {
+      if (item.type === "choice" && !answered && buttons[e.key - 1]) buttons[e.key - 1].click();
+    };
+    if (quiz.time) timer = setInterval(() => {
+      const left = 1 - (Date.now() - started) / (quiz.time * 1000);
+      fill.style.width = Math.max(0, left * 100) + "%";
+      if (left <= 0) submit(null);
+    }, 100);
+  }
+
+  function finish() {
+    const correct = results.filter(r => r.right).length;
+    const percent = Math.round(100 * correct / results.length);
+    const missed = results.filter(r => !r.right).map(r => r.item);
+    const report = `${name || "Student"} – ${quiz.title}${only ? " (retry of missed questions)" : ""}: ${correct}/${results.length} (${percent}%), ${score} points, ${new Date().toLocaleDateString()}`;
+    const status = h("p", { role: "status" });
+    const stat = (value, label) => h("div", {}, h("b", {}, String(value)), label);
+    gameScreen(
+      h("h1", {}, quiz.title),
+      h("div", { className: "card narrow" },
+        h("div", { className: "big" }, percent + "%"),
+        h("p", { style: "text-align:center" }, (name ? name + ", your" : "Your") + " accuracy"),
+        h("div", { className: "stats" }, stat(correct, "Correct"), stat(results.length - correct, "Incorrect"), stat(score, "Score")),
+        h("div", { className: "row center" },
+          btn("Copy my result", async () => {
+            try { await navigator.clipboard.writeText(report); status.textContent = "Copied. Paste it in a message to your teacher."; }
+            catch { status.textContent = report; }
+          }, "primary"),
+          missed.length ? btn("Retry missed", () => play(quiz, name, student, missed)) : null,
+          btn("Play again", () => play(quiz, name, student)),
+          student ? null : btn("Back to my quizzes", home)),
+        status),
+      ...results.map(r => h("div", { className: "card narrow" },
+        h("strong", {}, r.item.q),
+        h("div", { className: r.right ? "ok" : "no" }, (r.right ? "✓ " : "✗ ") + (r.given === null ? "No answer" : r.given)),
+        r.right ? null : h("div", {}, "Correct: " + r.item.answers[0])))
+    );
+  }
+  ask();
+}
+
+/* ---------- start ---------- */
+async function route() {
+  if (!location.hash.startsWith("#q=")) return home();
+  try { lobby(await decodeQuiz(location.hash.slice(3)), true); }
+  catch { gameScreen(h("h1", {}, "This quiz link is broken"), h("p", { style: "text-align:center" }, "Ask your teacher to send it again. Make sure the whole link was copied.")); }
+}
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
