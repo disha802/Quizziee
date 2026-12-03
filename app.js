@@ -516,6 +516,11 @@ function speak(text) {
   speechSynthesis.speak(u);
 }
 
+/* Every right answer is worth 10. The streak bonus starts on the question after each milestone:
+   in a row 1-5: 10 | 6-10: 12 | 11-15: 15 | 16-20: 18 | 21 and beyond: 20 (the most). */
+const STREAK_BONUS = [0, 2, 5, 8, 10];
+const pointsFor = streak => 10 + STREAK_BONUS[Math.min(Math.floor((streak - 1) / 5), STREAK_BONUS.length - 1)];
+
 function play(quiz, name, student, only) {
   audioContext();
   const order = shuffle(only || quiz.questions);
@@ -556,12 +561,8 @@ function play(quiz, name, student, only) {
       const right = item.type === "choice" ? given === item.answers[0]
         : given !== null && item.answers.some(a => normal(a) === normal(given));
       const accentSlip = !right && item.type === "type" && given !== null && item.answers.some(a => noAccents(a) === noAccents(given));
-      let points = 0;
-      if (right) {
-        streak++;
-        const left = quiz.time ? Math.max(0, 1 - (Date.now() - started) / (quiz.time * 1000)) : 1;
-        points = 600 + Math.round(400 * left) + 100 * Math.min(streak - 1, 5);
-      } else streak = 0;
+      streak = right ? streak + 1 : 0;
+      const points = right ? pointsFor(streak) : 0;
       score += points;
       results.push({ item, given, right });
 

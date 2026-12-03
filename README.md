@@ -49,6 +49,17 @@ Links then look like `https://YOUR-SITE/#abc234`. Quizzes are stored in the **Qu
 - The answers and the results address are inside the link. A determined student could read the answers or send a made-up score, so use this for practice, not graded exams.
 - Excel import and the template need an internet connection.
 
+## Scoring
+Each right answer earns 10 points, with a bonus for answers in a row. A wrong answer or time-out scores 0 and restarts the streak. Answering faster earns nothing extra.
+
+| Right answers in a row | Points each |
+|---|---|
+| 1 to 5 | 10 |
+| 6 to 10 | 12 |
+| 11 to 15 | 15 |
+| 16 to 20 | 18 |
+| 21 onwards | 20 |
+
 ## Search engines
 - The tags assume the site is at https://disha802.github.io/Quizizz/. If you use Vercel, another repository name or your own domain, replace that address in `index.html`, `robots.txt` and `sitemap.xml`.
 - Add the site in Google Search Console (**URL prefix**), verify it, and submit `sitemap.xml`.
