@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://disha802.github.io/Quizizz/sitemap.xml
+Sitemap: https://disha802.github.io/Quizziee/sitemap.xml

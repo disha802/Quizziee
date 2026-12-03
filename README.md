@@ -61,6 +61,6 @@ Each right answer earns 10 points, with a bonus for answers in a row. A wrong an
 | 21 onwards | 20 |
 
 ## Search engines
-- The tags assume the site is at https://disha802.github.io/Quizizz/. If you use Vercel, another repository name or your own domain, replace that address in `index.html`, `robots.txt` and `sitemap.xml`.
+- The tags assume the site is at https://disha802.github.io/Quizziee/. If you use Vercel, another repository name or your own domain, replace that address in `index.html`, `robots.txt` and `sitemap.xml`.
 - Add the site in Google Search Console (**URL prefix**), verify it, and submit `sitemap.xml`.
 - On GitHub Pages project sites, search engines do not read `robots.txt` from a subfolder, so submit the sitemap by hand.
