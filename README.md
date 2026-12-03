@@ -1,12 +1,21 @@
 # Quizziee
 
-A small quiz app in one file, `index.html`. No accounts, database or build step.
+A small quiz app made of plain HTML, CSS and JavaScript. No accounts, database or build step.
+
+| File | What it holds |
+|---|---|
+| `index.html` | Page and search/preview tags |
+| `style.css` | Design, including dark mode |
+| `app.js` | How the app works |
+| `sheet-script.js` | The Google script shown in Results setup |
+| `favicon.svg`, `og-image.png` | Tab icon and link preview picture |
+| `robots.txt`, `sitemap.xml` | For search engines |
 
 ## Put it online
 
 ### GitHub Pages
 1. On github.com, create a new **public** repository, for example `Quizziee`.
-2. Choose **Add file > Upload files**, add `index.html`, and commit.
+2. Choose **Add file > Upload files**, add all the files, and commit.
 3. Open **Settings > Pages**. Under "Build and deployment" pick **Deploy from a branch**, branch `main`, folder `/ (root)`, then **Save**.
 4. After a minute or two the site is at `https://YOUR-USERNAME.github.io/Quizziee/`.
 
@@ -18,6 +27,13 @@ A small quiz app in one file, `index.html`. No accounts, database or build step.
 ## Collect scores (once)
 Open your online site, click **Results setup** and follow the steps there. Scores are saved to your own Google Sheet.
 If you edit the script later, publish it with **Deploy > Manage deployments > edit > New version**.
+
+## Short student links (optional)
+1. Finish the score setup above (if you set it up earlier, paste the new script over the old one and publish a **New version**).
+2. In `app.js`, paste your Web app URL into `SITE_SCRIPT_URL` near the top of the script, then push.
+3. On the online site, open **Results setup**, check the teacher key matches the one in your script, and click **Save**.
+
+Links then look like `https://YOUR-SITE/#abc234`. Quizzes are stored in the **Quizzes** tab of your sheet; deleting a row switches that link off.
 
 ## Add a quiz from Excel
 **Import > Download Excel template**, fill one question per row (question, options A-D, correct letter), rename the file to the quiz name and upload it.
@@ -32,3 +48,8 @@ If you edit the script later, publish it with **Deploy > Manage deployments > ed
 - There is no login. Someone who visits the site without a link sees an empty library of their own, never yours.
 - The answers and the results address are inside the link. A determined student could read the answers or send a made-up score, so use this for practice, not graded exams.
 - Excel import and the template need an internet connection.
+
+## Search engines
+- The tags assume the site is at https://disha802.github.io/Quizizz/. If you use Vercel, another repository name or your own domain, replace that address in `index.html`, `robots.txt` and `sitemap.xml`.
+- Add the site in Google Search Console (**URL prefix**), verify it, and submit `sitemap.xml`.
+- On GitHub Pages project sites, search engines do not read `robots.txt` from a subfolder, so submit the sitemap by hand.
