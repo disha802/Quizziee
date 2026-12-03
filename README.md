@@ -1,14 +1,14 @@
-# QuizMaison
+# Quizziee
 
 A small quiz app in one file, `index.html`. No accounts, database or build step.
 
 ## Put it online
 
 ### GitHub Pages
-1. On github.com, create a new **public** repository, for example `quizmaison`.
+1. On github.com, create a new **public** repository, for example `Quizziee`.
 2. Choose **Add file > Upload files**, add `index.html`, and commit.
 3. Open **Settings > Pages**. Under "Build and deployment" pick **Deploy from a branch**, branch `main`, folder `/ (root)`, then **Save**.
-4. After a minute or two the site is at `https://YOUR-USERNAME.github.io/quizmaison/`.
+4. After a minute or two the site is at `https://YOUR-USERNAME.github.io/Quizziee/`.
 
 ### Vercel
 1. Sign in at vercel.com with GitHub.

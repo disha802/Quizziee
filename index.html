@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>QuizMaison</title>
+<title>Quizziee</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400..800&display=swap">
@@ -197,7 +197,7 @@ function home() {
   const file = h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: importFile });
   screen(
     h("header", { className: "row spread topbar" },
-      h("h1", { className: "brand" }, "QuizMaison"),
+      h("h1", { className: "brand" }, "Quizziee"),
       h("div", { className: "row" },
         btn("+ New quiz", () => edit({ id: uid(), title: "", time: 30, questions: [] }), "primary"),
         btn("Import", () => file.click()),
@@ -222,7 +222,7 @@ function quizCard(quiz) {
       }, "danger")));
 }
 function exportAll() {
-  const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(quizzes, null, 2)], { type: "application/json" })), download: "quizmaison-backup.json" });
+  const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(quizzes, null, 2)], { type: "application/json" })), download: "quizziee-backup.json" });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -231,7 +231,7 @@ async function importFile(e) {
     const data = JSON.parse(await e.target.files[0].text());
     const added = [].concat(data).map(clean).map(q => ({ ...q, id: uid() }));
     quizzes = quizzes.concat(added); save(quizzes); home();
-  } catch { alert("That file is not a QuizMaison backup."); }
+  } catch { alert("That file is not a Quizziee backup."); }
 }
 async function share(quiz) {
   const link = location.href.split("#")[0] + "#q=" + await encodeQuiz(quiz);
