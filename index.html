@@ -65,6 +65,37 @@
 </head>
 <body>
 <main id="app"></main>
+<script type="text/plain" id="sheet-script">
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var d = JSON.parse(e.postData.contents);
+    var book = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = book.getSheetByName("Results") || book.insertSheet("Results");
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["Time", "Quiz", "Name", "Correct", "Total", "Percent", "Points", "Attempt", "Missed questions", "ID"]);
+      sheet.setFrozenRows(1);
+    }
+    var id = text(d.id);
+    var seen = sheet.getLastRow() > 1 && sheet.getRange(2, 10, sheet.getLastRow() - 1, 1)
+      .createTextFinder(id).matchEntireCell(true).findNext();
+    if (!seen) {
+      sheet.appendRow([new Date(), text(d.quiz), text(d.name), Number(d.correct), Number(d.total),
+        Number(d.percent), Number(d.points), text(d.attempt), text(d.missed), id]);
+    }
+    return ContentService.createTextOutput('{"ok":true}').setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Stops anything a student types from being run as a spreadsheet formula.
+function text(value) {
+  var s = String(value || "").slice(0, 2000);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+</script>
 <script>
 "use strict";
 const app = document.getElementById("app");
@@ -150,6 +181,11 @@ const SAMPLE = {
   ]
 };
 
+// Student names and scores are only ever sent to a Google Apps Script web app.
+const RESULTS_URL = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
+const RESULTS_KEY = "quizziee.results";
+const resultsUrl = () => { try { return localStorage.getItem(RESULTS_KEY) || ""; } catch { return ""; } };
+
 /* In a "choice" question the first answer is the correct one (options are shuffled during play).
    In a "type" question every answer is accepted. */
 function clean(raw) {
@@ -160,6 +196,7 @@ function clean(raw) {
     answers: (Array.isArray(x.answers) ? x.answers : []).map(a => String(a).trim()).filter(Boolean).slice(0, x.type === "type" ? 10 : 4)
   })).filter(x => x.q && x.answers.length >= (x.type === "type" ? 1 : 2));
   return {
+    ...(RESULTS_URL.test(raw.results || "") ? { results: raw.results } : {}),
     id: String(raw.id || uid()),
     title: String(raw.title || "Untitled quiz").slice(0, 120),
     time: [0, 15, 30, 60, 90].includes(Number(raw.time)) ? Number(raw.time) : 30,
@@ -183,7 +220,7 @@ const toB64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(
 const fromB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 async function encodeQuiz(quiz) {
-  const bytes = new TextEncoder().encode(JSON.stringify({ title: quiz.title, time: quiz.time, questions: quiz.questions }));
+  const bytes = new TextEncoder().encode(JSON.stringify({ title: quiz.title, time: quiz.time, questions: quiz.questions, results: resultsUrl() || undefined }));
   return window.CompressionStream ? "z" + toB64(await pipe(bytes, new CompressionStream("deflate-raw"))) : "j" + toB64(bytes);
 }
 async function decodeQuiz(code) {
@@ -194,14 +231,14 @@ async function decodeQuiz(code) {
 
 /* ---------- teacher: library ---------- */
 function home() {
-  const file = h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: importFile });
   screen(
     h("header", { className: "row spread topbar" },
       h("h1", { className: "brand" }, "Quizziee"),
       h("div", { className: "row" },
         btn("+ New quiz", () => edit({ id: uid(), title: "", time: 30, questions: [] }), "primary"),
-        btn("Import", () => file.click()),
-        btn("Export all (backup)", exportAll), file)),
+        btn("Import", importPage),
+        btn("Results setup", resultsPage),
+        btn("Export all (backup)", exportAll))),
     h("h2", {}, "My library"),
     quizzes.length ? h("div", { className: "grid" }, quizzes.map(quizCard)) : h("p", {}, "No quizzes yet. Make your first one."),
     h("p", { className: "muted" }, "Quizzes are saved in this browser only. Export a backup now and then.")
@@ -242,6 +279,9 @@ async function share(quiz) {
     h("h1", {}, "Share: " + quiz.title),
     h("div", { className: "card" },
       local ? h("p", { className: "no" }, "This link only works on your computer. Open your GitHub Pages or Vercel site and share from there.") : null,
+      resultsUrl()
+        ? h("p", { className: "ok" }, "Scores from this link will be added to your Google Sheet.")
+        : h("p", { className: "no" }, "Scores will NOT be collected. Open Results setup first, then share again."),
       h("p", {}, "Send this link to your students:"),
       box,
       h("div", { className: "row" },
@@ -249,9 +289,151 @@ async function share(quiz) {
           try { await navigator.clipboard.writeText(link); status.textContent = "Copied."; }
           catch { box.select(); status.textContent = "Press Ctrl+C to copy."; }
         }, "primary"),
-        btn("Back", home), status),
+        btn("Results setup", resultsPage), btn("Back", home), status),
       h("p", { className: "muted" }, "The quiz is stored inside the link. If you edit the quiz, send a new link."))
   );
+}
+
+/* ---------- teacher: import ---------- */
+const XLSX_SRC = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+const TEMPLATE_NAME = "quiz-template";
+const HEADER = ["Question", "Option A", "Option B", "Option C", "Option D", "Correct answer (A, B, C or D)"];
+let xlsxLoading = null;
+// The Excel reader is only downloaded when a teacher needs it, so students never load it.
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  xlsxLoading = xlsxLoading || new Promise((resolve, reject) => {
+    const tag = h("script", { src: XLSX_SRC, onload: resolve, onerror: () => { xlsxLoading = null; tag.remove(); reject(new Error("offline")); } });
+    document.head.append(tag);
+  });
+  return xlsxLoading;
+}
+async function downloadTemplate() {
+  try { await loadXLSX(); } catch { return alert("Could not load the Excel tool. Check your internet connection."); }
+  const sheet = XLSX.utils.aoa_to_sheet([HEADER,
+    ["Comment dit-on « dog » ?", "le chat", "le chien", "le cheval", "le cochon", "B"],
+    ["Paris est la capitale de la France.", "Vrai", "Faux", "", "", "A"]]);
+  sheet["!cols"] = [{ wch: 50 }, { wch: 20 }, { wch: 20 }, { wch: 20 }, { wch: 20 }, { wch: 30 }];
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "Questions");
+  XLSX.writeFile(book, TEMPLATE_NAME + ".xlsx");
+}
+// rows: the sheet as a list of lists of text. Returns the questions and a message for each bad row.
+function rowsToQuestions(rows) {
+  const questions = [], problems = [];
+  rows.forEach((row, i) => {
+    const cells = [0, 1, 2, 3, 4, 5].map(n => String(row[n] ?? "").trim());
+    if (cells.every(c => !c)) return;
+    if (i === 0 && /^question/i.test(cells[0])) return;
+    const [q, a, b, c, d, letter] = cells;
+    const options = [a, b, c, d];
+    const at = ["A", "B", "C", "D"].indexOf(letter.toUpperCase());
+    const filled = options.filter(Boolean);
+    const problem = !q ? "the question is empty"
+      : filled.length < 2 ? "fill in at least two options"
+      : at < 0 ? "the last column must be A, B, C or D"
+      : !options[at] ? `option ${letter.toUpperCase()} is marked correct but is empty`
+      : new Set(filled).size < filled.length ? "two options are the same"
+      : "";
+    if (problem) problems.push(`Row ${i + 1}: ${problem}.`);
+    else questions.push({ type: "choice", q, answers: [options[at], ...options.filter((o, n) => o && n !== at)] });
+  });
+  return { questions, problems };
+}
+function importPage() {
+  const status = h("div", { role: "status" });
+  const excel = h("input", { type: "file", id: "excel", accept: ".xlsx,.xls,.csv", onchange: e => importExcel(e.target, status) });
+  const backup = h("input", { type: "file", id: "backup", accept: ".json,application/json", onchange: importFile });
+  screen(
+    h("h1", {}, "Import a quiz"),
+    h("div", { className: "card" },
+      h("h3", {}, "1. Download the template"),
+      btn("Download Excel template", downloadTemplate, "primary"),
+      h("h3", {}, "2. Fill it in"),
+      h("p", {}, "One question per row: the question, options A to D, then the letter of the right answer. Replace the two example rows. C and D can be left empty."),
+      h("h3", {}, "3. Rename the file to the quiz name"),
+      h("p", {}, "For example, “Les animaux.xlsx” becomes a quiz called “Les animaux”."),
+      h("h3", {}, h("label", { htmlFor: "excel" }, "4. Upload it")),
+      excel, status),
+    h("div", { className: "card" },
+      h("label", { htmlFor: "backup" }, "Restore a Quizziee backup (.json)"), h("p", {}, backup)),
+    btn("Back", home)
+  );
+}
+async function importExcel(input, status) {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = "";
+  const fail = (...lines) => status.replaceChildren(...lines.map(l => h("p", { className: "no" }, l)));
+  const title = file.name.replace(/\.[^.]+$/, "").trim();
+  if (title.toLowerCase().startsWith(TEMPLATE_NAME)) return fail("Rename the file to your quiz name first, then upload it again.");
+  try { await loadXLSX(); } catch { return fail("Could not load the Excel tool. Check your internet connection."); }
+  let rows;
+  try {
+    const data = await file.arrayBuffer();
+    // CSV files are decoded here so that French accents survive.
+    const book = /\.csv$/i.test(file.name) ? XLSX.read(new TextDecoder().decode(data), { type: "string", raw: true }) : XLSX.read(data);
+    rows = XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { header: 1, raw: false, defval: "", blankrows: true });
+  } catch { return fail("That file could not be read. Use the template."); }
+  const { questions, problems } = rowsToQuestions(rows);
+  if (problems.length) return fail("Nothing was imported. Fix these rows and upload again:", ...problems);
+  if (!questions.length) return fail("No questions found in the first sheet.");
+  const at = quizzes.findIndex(q => q.title === title);
+  const replace = at >= 0 && confirm(`You already have "${title}". Replace it? (Cancel keeps both.)`);
+  const quiz = clean({ id: replace ? quizzes[at].id : uid(), title, time: 30, questions });
+  if (replace) quizzes[at] = quiz; else quizzes.push(quiz);
+  save(quizzes);
+  status.replaceChildren(
+    h("p", { className: "ok" }, `Imported “${quiz.title}” with ${quiz.questions.length} question(s).`),
+    h("div", { className: "row" },
+      btn("Get share link", () => share(quiz), "primary"),
+      btn("Preview", () => lobby(quiz, false)),
+      btn("Change timer or questions", () => edit(structuredClone(quiz)))));
+}
+
+/* ---------- teacher: collecting scores ---------- */
+function resultsPage() {
+  const script = document.getElementById("sheet-script").textContent.trim();
+  const code = h("textarea", { rows: 8, readOnly: true, value: script, "aria-label": "Script to copy" });
+  const url = h("input", { type: "text", id: "url", value: resultsUrl(), placeholder: "https://script.google.com/macros/s/…/exec" });
+  const status = h("p", { role: "status" });
+  screen(
+    h("h1", {}, "Results setup"),
+    h("div", { className: "card" },
+      h("p", {}, "Do this once. Student scores will appear in a Google Sheet that only you can open."),
+      h("ol", {},
+        h("li", {}, "Create a new Google Sheet and name it, for example, “Quizziee results”."),
+        h("li", {}, "In the sheet, open Extensions > Apps Script."),
+        h("li", {}, "Delete what is there, paste the script below and click Save."),
+        h("li", {}, "Click Deploy > New deployment, and choose the type “Web app”."),
+        h("li", {}, "Set “Execute as” to Me and “Who has access” to Anyone. Click Deploy and allow access."),
+        h("li", {}, "Copy the Web app URL (it ends in /exec) and paste it below.")),
+      code,
+      h("p", {}, btn("Copy script", async () => {
+        try { await navigator.clipboard.writeText(script); status.textContent = "Script copied."; }
+        catch { code.select(); status.textContent = "Press Ctrl+C to copy."; }
+      })),
+      h("label", { htmlFor: "url" }, "Web app URL"), url,
+      h("div", { className: "row", style: "margin-top:10px" },
+        btn("Save", () => {
+          const value = url.value.trim();
+          if (value && !RESULTS_URL.test(value)) return status.textContent = "That is not a Web app URL. It starts with https://script.google.com/ and ends in /exec.";
+          try { localStorage.setItem(RESULTS_KEY, value); status.textContent = value ? "Saved. Links you share from now on collect scores." : "Removed."; }
+          catch { status.textContent = "Your browser would not save this."; }
+        }, "primary"),
+        btn("Back", home)),
+      status)
+  );
+}
+async function sendResult(url, data, status) {
+  status.replaceChildren("Sending your score to your teacher…");
+  try {
+    const response = await fetch(url, { method: "POST", body: JSON.stringify(data) });
+    if (!(await response.json()).ok) throw new Error("rejected");
+    status.replaceChildren(h("strong", { className: "ok" }, "✓ Your teacher received your score."));
+  } catch {
+    status.replaceChildren(h("span", { className: "no" }, "Your score may not have been sent. "), btn("Send again", () => sendResult(url, data, status)));
+  }
 }
 
 /* ---------- teacher: editor ---------- */
@@ -337,6 +519,7 @@ function lobby(quiz, student) {
     h("form", { className: "card narrow", onsubmit: e => { e.preventDefault(); play(quiz, name.value.trim(), student); } },
       h("p", {}, `${quiz.questions.length} questions · ${quiz.time ? quiz.time + " seconds each" : "no timer"}`),
       h("label", { htmlFor: "name" }, "Your name"), name,
+      student && quiz.results ? h("p", { className: "muted" }, "Your name and score will be sent to your teacher.") : null,
       h("p", {}, h("button", { type: "submit", className: "go" }, "Start")),
       student ? null : btn("Back", home))
   );
@@ -449,6 +632,11 @@ function play(quiz, name, student, only) {
     const missed = results.filter(r => !r.right).map(r => r.item);
     const report = `${name || "Student"} – ${quiz.title}${only ? " (retry of missed questions)" : ""}: ${correct}/${results.length} (${percent}%), ${score} points, ${new Date().toLocaleDateString()}`;
     const status = h("p", { role: "status" });
+    const sending = h("p", { role: "status", style: "text-align:center" });
+    if (student && quiz.results) sendResult(quiz.results, {
+      id: uid() + uid(), quiz: quiz.title, name, correct, total: results.length, percent, points: score,
+      attempt: only ? "Retry of missed" : "Full quiz", missed: missed.map(m => m.q).join(" | ")
+    }, sending);
     const stat = (value, label) => h("div", {}, h("b", {}, String(value)), label);
     gameScreen(
       h("h1", {}, quiz.title),
@@ -464,6 +652,7 @@ function play(quiz, name, student, only) {
           missed.length ? btn("Retry missed", () => play(quiz, name, student, missed)) : null,
           btn("Play again", () => play(quiz, name, student)),
           student ? null : btn("Back to my quizzes", home)),
+        sending,
         status),
       ...results.map(r => h("div", { className: "card narrow" },
         h("strong", {}, r.item.q),
