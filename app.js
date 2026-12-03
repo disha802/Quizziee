@@ -1,6 +1,6 @@
 "use strict";
 // FOR SHORT STUDENT LINKS: paste your Google web app URL (ends in /exec) between the quotes.
-const SITE_SCRIPT_URL = "";
+const SITE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby-9qXnjalJZBMSd3OD5N6-VMyDD-odWpOMdHb_O1x0t-auWftilLOr54U-Ui6m9sKn/exec";
 
 const app = document.getElementById("app");
 const KEY = "quizmaison.v1";
