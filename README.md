@@ -5,8 +5,9 @@ A small quiz app made of plain HTML, CSS and JavaScript. No accounts, database o
 | File | What it holds |
 |---|---|
 | `index.html` | Page and search/preview tags |
-| `style.css` | Design, including dark mode |
+| `style.css` | Design, including the five themes |
 | `app.js` | How the app works |
+| `bg/` | One background picture for each theme. Upload this folder too |
 | `sheet-script.js` | The Google script shown in Results setup |
 | `favicon.svg`, `og-image.png` | Tab icon and link preview picture |
 | `robots.txt`, `sitemap.xml` | For search engines |
@@ -59,6 +60,19 @@ Each right answer earns 10 points, with a bonus for answers in a row. A wrong an
 | 11 to 15 | 15 |
 | 16 to 20 | 18 |
 | 21 onwards | 20 |
+
+## Power-ups
+After every 4th question a mystery box appears; opening it gives one random power-up, shown as a round badge below the question. Students start with none and tap a badge before answering. Quizzes of 4 questions or fewer have no boxes, and neither does "Retry missed".
+
+| Power-up | Effect |
+|---|---|
+| Double XP | Double points if this question is right |
+| Immunity | Stays on until the next wrong answer, which then keeps the streak and costs nothing |
+| +10 seconds | Extra time on this question |
+| Double jeopardy | Right: double points. Wrong: lose what the question was worth (score never goes below 0) |
+| 50-50 | Removes two wrong choices out of four (one out of three) |
+
+Double XP and Double jeopardy cannot be used on the same question.
 
 ## Search engines
 - The tags assume the site is at https://disha802.github.io/Quizziee/. If you use Vercel, another repository name or your own domain, replace that address in `index.html`, `robots.txt` and `sitemap.xml`.

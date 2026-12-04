@@ -76,38 +76,38 @@ function soundButton() {
 
 const stored = key => { try { return localStorage.getItem(key) || ""; } catch { return ""; } };
 
-/* ---------- light and dark ---------- */
+/* ---------- themes ---------- */
+// Each person picks their own; the choice is remembered in their browser. The looks are in style.css.
+const THEMES = { cosmic: "Cosmic", cyberpunk: "Cyberpunk", vintage: "Vintage", ocean: "Deep sea", candy: "Candy" };
 const THEME_KEY = "quizziee.theme";
-const themeToggle = document.getElementById("theme-toggle");
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  const dark = theme === "dark";
-  themeToggle.textContent = dark ? "☀️" : "🌙";
-  themeToggle.title = dark ? "Switch to light mode" : "Switch to dark mode";
-  themeToggle.setAttribute("aria-label", themeToggle.title);
+let theme = Object.hasOwn(THEMES, stored(THEME_KEY)) ? stored(THEME_KEY) : "cosmic";
+function setTheme(name) {
+  theme = name;
+  document.documentElement.dataset.theme = name;
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue("--page").trim();
+  document.querySelectorAll("[data-pick]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pick === name)));
 }
-// Follows the device setting until the person chooses.
-const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
-setTheme(stored(THEME_KEY) || (prefersDark.matches ? "dark" : "light"));
-prefersDark.addEventListener("change", e => { if (!stored(THEME_KEY)) setTheme(e.matches ? "dark" : "light"); });
-themeToggle.addEventListener("click", () => {
-  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  try { localStorage.setItem(THEME_KEY, theme); } catch {}
-  setTheme(theme);
-});
+function themeChoices() {
+  return h("div", { className: "themes", role: "group", "aria-label": "Theme" }, Object.entries(THEMES).map(([name, label]) => {
+    const b = btn(label, () => {
+      try { localStorage.setItem(THEME_KEY, name); } catch {}
+      setTheme(name);
+    });
+    b.dataset.pick = name;
+    b.setAttribute("aria-pressed", String(name === theme));
+    return b;
+  }));
+}
+document.getElementById("theme-menu").append(themeChoices());
+setTheme(theme);
 
 /* ---------- decoration ---------- */
-const COVERS = [["#7c3aed", "#db2777"], ["#0369a1", "#0f766e"], ["#c2410c", "#be185d"], ["#4338ca", "#0284c7"], ["#047857", "#4d7c0f"], ["#9333ea", "#4338ca"]];
-// The same title always gets the same colours.
-const coverStyle = title => {
-  const [a, b] = COVERS[[...title].reduce((sum, c) => sum + c.codePointAt(0), 0) % COVERS.length];
-  return `background: radial-gradient(circle at 80% 15%, #ffffff55, transparent 45%), linear-gradient(135deg, ${a}, ${b})`;
-};
+// The same title always gets the same cover colour within a theme.
+const coverStyle = title => `--cover: var(--o${[...title].reduce((sum, c) => sum + c.codePointAt(0), 0) % 4})`;
 function confetti(count) {
-  const colours = ["#ffd23f", "#ff5d8f", "#4cc9f0", "#80ed99", "#c77dff"];
   for (let i = 0; i < count; i++) {
     const bit = h("div", { className: "confetti", "aria-hidden": "true" });
-    bit.style.cssText = `left:${Math.random() * 100}%; background:${colours[i % colours.length]}; animation-duration:${1.4 + Math.random() * 1.6}s; animation-delay:${Math.random() * .3}s; --x:${Math.random() * 160 - 80}px`;
+    bit.style.cssText = `left:${Math.random() * 100}%; background:var(--o${i % 4}); animation-duration:${1.4 + Math.random() * 1.6}s; animation-delay:${Math.random() * .3}s; --x:${Math.random() * 160 - 80}px`;
     bit.addEventListener("animationend", () => bit.remove());
     document.body.append(bit);
   }
@@ -497,7 +497,11 @@ function lobby(quiz, student) {
     h("h1", {}, quiz.title),
     h("form", { className: "card narrow", onsubmit: e => { e.preventDefault(); play(quiz, name.value.trim(), student); } },
       h("p", {}, `${quiz.questions.length} questions · ${quiz.time ? quiz.time + " seconds each" : "no timer"}`),
+      h("details", { style: "margin-bottom:14px" },
+        h("summary", {}, "Power-ups: win one after every 4th question"),
+        h("ul", { className: "power-list" }, POWERS.map(p => h("li", {}, badge(p.id), h("span", {}, h("strong", {}, p.label + ": "), p.help))))),
       h("label", { htmlFor: "name" }, "Your name"), name,
+      h("p", { style: "margin-bottom:0" }, h("strong", {}, "Pick your theme")), themeChoices(),
       student && quiz.results ? h("p", { className: "muted" }, "Your name and score will be sent to your teacher.") : null,
       h("p", {}, h("button", { type: "submit", className: "go" }, "Start")),
       student ? null : btn("Back", home))
@@ -521,16 +525,87 @@ function speak(text) {
 const STREAK_BONUS = [0, 2, 5, 8, 10];
 const pointsFor = streak => 10 + STREAK_BONUS[Math.min(Math.floor((streak - 1) / 5), STREAK_BONUS.length - 1)];
 
+/* ---------- power-ups: won from a mystery box after every 4th question ---------- */
+const POWERS = [
+  { id: "double", label: "Double XP", help: "Double points if you get this question right." },
+  { id: "immunity", label: "Immunity", help: "Protects you from your next wrong answer: your streak is kept and nothing is taken away." },
+  { id: "time", label: "+10 seconds", help: "Adds 10 seconds to this question." },
+  { id: "jeopardy", label: "Double jeopardy", help: "Right: double points. Wrong: you lose this question's points." },
+  { id: "fifty", label: "50-50", help: "Removes half of the choices. The right answer stays." }
+];
+
+const BOX_EVERY = 4;
+// Flat icons: "lit" is the light side, "shade" the shadowed side, "ink" shows the badge colour.
+const GLYPHS = {
+  double: '<path class="digits under" transform="translate(1.5 1.5)" d="M17 27l10 10M27 27L17 37M33 28c0-8 13-8 13 0 0 5-7 8-13 14h14"/><path class="digits" d="M17 27l10 10M27 27L17 37M33 28c0-8 13-8 13 0 0 5-7 8-13 14h14"/>',
+  immunity: '<path class="lit" d="M32 17l13 5v9c0 8-5 13-13 17-8-4-13-9-13-17v-9z"/><path class="shade" d="M32 17l13 5v9c0 8-5 13-13 17z"/><path class="mark" d="M26 31.500l4.500 4.500 8-9"/>',
+  time: '<path class="lit" d="M28 15h8v4h-2v3h-4v-3h-2z"/><circle class="lit" cx="32" cy="35" r="14"/><path class="shade" d="M32 21a14 14 0 0 1 0 28z"/><circle class="ink" cx="32" cy="35" r="10"/><path class="hand" d="M32 28v7l5 3"/>',
+  jeopardy: '<g transform="rotate(-10 32 32)"><rect class="lit" x="19" y="19" width="26" height="26" rx="6"/><path class="shade" d="M45 25v14a6 6 0 0 1-6 6H25z"/><circle class="ink" cx="26" cy="26" r="3"/><circle class="ink" cx="38" cy="26" r="3"/><circle class="ink" cx="32" cy="32" r="3"/><circle class="ink" cx="26" cy="38" r="3"/><circle class="ink" cx="38" cy="38" r="3"/></g>',
+  fifty: '<rect class="lit" x="19" y="19" width="12" height="12" rx="3"/><rect class="faded" x="33" y="19" width="12" height="12" rx="3"/><rect class="faded" x="19" y="33" width="12" height="12" rx="3"/><rect class="lit" x="33" y="33" width="12" height="12" rx="3"/><path class="mark" d="M22 25l2.500 2.500 4-4.500M36 39l2.500 2.500 4-4.500"/>'
+};
+// Only fixed text from this file goes into innerHTML.
+function art(className, shapes) {
+  const holder = h("span", { className, "aria-hidden": "true" });
+  holder.innerHTML = `<svg viewBox="0 0 64 64" focusable="false">${shapes}</svg>`;
+  return holder;
+}
+const sparkles = '<g class="sparkle"><circle cx="20" cy="19" r="1.4"/><circle cx="46" cy="22" r="1"/><circle cx="16" cy="37" r="1"/><circle cx="47" cy="43" r="1.4"/><circle cx="26" cy="50" r="1"/><circle cx="35" cy="12" r="1"/></g>';
+// The power-up badges and the mystery box share this hexagon.
+const hexagon = icon =>
+  '<path class="rim" d="M32 3L57 17.500v29L32 61 7 46.500v-29z"/><path class="fill" d="M32 8L52.700 20v24L32 56 11.300 44V20z"/>' +
+  '<path class="fold" d="M32 8l20.700 12v24L32 56z"/>' + sparkles + icon;
+const badge = id => art("badge badge-" + id, hexagon(GLYPHS[id]));
+// A wrapped present with a question mark. The lid is a separate group so that it can fly off.
+const boxArt = () => art("box-art", hexagon(
+  '<path class="lit" d="M20 31h24v15a3 3 0 0 1-3 3H23a3 3 0 0 1-3-3z"/><path class="shade" d="M32 31h12v15a3 3 0 0 1-3 3h-9z"/>' +
+  '<path class="ribbon" d="M32 31v18"/><circle class="tag" cx="32" cy="40" r="7"/><text class="question-mark" x="32" y="44">?</text>' +
+  '<g class="lid"><rect class="lit" x="17" y="24" width="30" height="8" rx="2"/><path class="shade" d="M32 24h13a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H32z"/>' +
+  '<path class="ribbon" d="M32 24v8"/><path class="bow" d="M32 24c-2-7-11-8-10-3 1 3 5 3 10 3zm0 0c2-7 11-8 10-3-1 3-5 3-10 3z"/></g>'));
+const OPENING_MS = 1100; // keep in step with the "opening" animations in style.css
+// A box never holds a power-up that this quiz has no use for.
+const prizesFor = questions => POWERS.filter(p =>
+  p.id === "time" ? questions.timed : p.id === "fifty" ? questions.some(q => q.type === "choice" && q.answers.length > 2) : true);
+
 function play(quiz, name, student, only) {
   audioContext();
   const order = shuffle(only || quiz.questions);
   const results = [];
-  let index = 0, score = 0, streak = 0;
+  let index = 0, score = 0, streak = 0, shield = false;
+  const held = {}; // power-up id -> how many the student has
+  const prizes = prizesFor(Object.assign([...order], { timed: quiz.time > 0 }));
+
+  function mysteryBox() {
+    const prize = prizes[Math.floor(Math.random() * prizes.length)];
+    const inside = h("div", { className: "prize", role: "status" });
+    const message = h("p", { style: "text-align:center", role: "status" }, "Tap the box to see what you won.");
+    const box = h("button", { type: "button", className: "mystery", "aria-label": "Open the mystery box", onclick: () => {
+      if (box.classList.contains("opening")) return;
+      box.classList.add("opening");
+      message.textContent = "Opening…";
+      held[prize.id] = (held[prize.id] || 0) + 1;
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setTimeout(() => {
+        if (!box.isConnected) return; // the student has left this screen
+        playSound(true);
+        confetti(90);
+        const go = btn("Continue", ask, "primary");
+        box.remove();
+        message.textContent = "You won:";
+        inside.append(badge(prize.id), h("h2", {}, prize.label), h("p", {}, prize.help), go);
+        go.focus();
+      }, still ? 0 : OPENING_MS);
+    } }, boxArt());
+    gameScreen(h("h1", {}, "Mystery box!"), message, box, inside);
+    box.focus();
+  }
 
   function ask() {
     const item = order[index];
     const started = Date.now();
     let answered = false;
+    let stake = null, limit = quiz.time * 1000; // stake: "double" or "jeopardy" on this question
+    const powerBar = h("div", { className: "powers", role: "group", "aria-label": "Power-ups" });
+    const powerNote = h("p", { className: "power-note", role: "status" });
     const fill = h("div");
     const feedback = h("div", { className: "feedback", role: "status" });
     const next = h("div", { className: "row center" });
@@ -554,6 +629,45 @@ function play(quiz, name, student, only) {
       controls = h("form", { className: "card typed", onsubmit: e => { e.preventDefault(); if (input.value.trim()) submit(input.value); } }, input, accents, send);
     }
 
+    function usable(id) {
+      if (answered || !held[id]) return false;
+      if (id === "double" || id === "jeopardy") return !stake;
+      if (id === "time") return quiz.time > 0;
+      if (id === "fifty") return item.type === "choice" && item.answers.length > 2;
+      return !shield;
+    }
+    function drawPowers() {
+      if (only) return;
+      powerBar.replaceChildren(...POWERS.filter(p => held[p.id]).map(p => {
+        const count = held[p.id];
+        const b = h("button", {
+          type: "button", className: "power", onclick: () => usePower(p.id), disabled: !usable(p.id),
+          title: `${p.label}: ${p.help}`, "aria-label": `Use ${p.label}${count > 1 ? ", you have " + count : ""}. ${p.help}`
+        }, badge(p.id), count > 1 ? h("span", { className: "count" }, "×" + count) : null);
+        b.dataset.power = p.id;
+        return b;
+      }));
+      powerNote.textContent = [
+        stake === "double" ? "Double XP is on for this question." : "",
+        stake === "jeopardy" ? "Double jeopardy is on for this question." : "",
+        shield ? "Immunity is on until your next wrong answer." : ""
+      ].filter(Boolean).join(" ");
+    }
+    function usePower(id) {
+      if (!usable(id)) return;
+      held[id]--;
+      if (id === "double" || id === "jeopardy") stake = id;
+      if (id === "immunity") shield = true;
+      if (id === "time") limit += 10000;
+      if (id === "fifty") {
+        shuffle(buttons.filter(b => b.dataset.value !== item.answers[0]))
+          .slice(0, Math.floor(buttons.length / 2))
+          .forEach(b => { b.disabled = true; b.classList.add("dim"); });
+      }
+      drawPowers();
+      if (input) input.focus();
+    }
+
     function submit(given) {
       if (answered) return;
       answered = true;
@@ -561,9 +675,17 @@ function play(quiz, name, student, only) {
       const right = item.type === "choice" ? given === item.answers[0]
         : given !== null && item.answers.some(a => normal(a) === normal(given));
       const accentSlip = !right && item.type === "type" && given !== null && item.answers.some(a => noAccents(a) === noAccents(given));
-      streak = right ? streak + 1 : 0;
-      const points = right ? pointsFor(streak) : 0;
+      const worth = pointsFor(streak + 1);
+      const saved = !right && shield;
+      // The score never drops below zero.
+      const points = right ? worth * (stake ? 2 : 1)
+        : stake === "jeopardy" && !saved ? -Math.min(worth, score) : 0;
       score += points;
+      if (right) streak++;
+      else if (saved) shield = false;
+      else streak = 0;
+      stake = null;
+      drawPowers();
       results.push({ item, given, right });
 
       buttons.forEach(b => {
@@ -578,8 +700,14 @@ function play(quiz, name, student, only) {
       if (right) confetti(30);
       scoreBox.textContent = "Score: " + score;
       feedback.textContent = right ? `Bravo ! +${points}` + (streak > 1 ? ` · ${streak} in a row` : "")
-        : (given === null ? "Time's up. " : accentSlip ? "Almost! Check the accents. " : "Not quite. ") + "Answer: " + item.answers[0];
-      const go = btn(index + 1 < order.length ? "Next" : "See my score", () => { index++; index < order.length ? ask() : finish(); }, "primary");
+        : (given === null ? "Time's up. " : accentSlip ? "Almost! Check the accents. " : "Not quite. ") + "Answer: " + item.answers[0]
+          + (points < 0 ? ` · ${points} points` : "") + (saved ? " · Immunity saved your streak" : "");
+      const go = btn(index + 1 < order.length ? "Next" : "See my score", () => {
+        index++;
+        if (index >= order.length) finish();
+        else if (!only && index % BOX_EVERY === 0) mysteryBox();
+        else ask();
+      }, "primary");
       next.append(go);
       go.focus();
     }
@@ -594,14 +722,17 @@ function play(quiz, name, student, only) {
         h("div", { className: "question" }, h("div", {}, item.q),
           window.speechSynthesis ? h("button", { type: "button", title: "Read aloud in French", "aria-label": "Read aloud in French", onclick: () => speak(item.q) }, "🔊") : null),
         controls),
+      only ? null : powerBar,
+      only ? null : powerNote,
       feedback, next
     );
+    drawPowers();
     if (input) input.focus();
     keyHandler = e => {
       if (item.type === "choice" && !answered && buttons[e.key - 1]) buttons[e.key - 1].click();
     };
     if (quiz.time) timer = setInterval(() => {
-      const left = 1 - (Date.now() - started) / (quiz.time * 1000);
+      const left = 1 - (Date.now() - started) / limit;
       fill.style.width = Math.max(0, left * 100) + "%";
       if (left <= 0) submit(null);
     }, 100);

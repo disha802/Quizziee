@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="cosmic">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quizziee – Interactive French Quizzes for Students</title>
 <meta name="description" content="Make interactive French quizzes, import questions from Excel and share them with students by link. Free to play in the browser, with no student accounts.">
-<meta name="theme-color" content="#6d28d9">
+<meta name="theme-color" content="#0a0724">
 <link rel="canonical" href="https://disha802.github.io/Quizziee/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
@@ -39,7 +39,7 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Cinzel:wght@700&family=Corben:wght@400;700&family=EB+Garamond:wght@500;700&family=Elsie:wght@400;900&family=Fraunces:wght@500;700&family=Graduate&family=IBM+Plex+Serif:wght@500;700&family=Lora:wght@500;700&family=Old+Standard+TT:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -49,7 +49,8 @@
   <p>Make interactive French quizzes, import questions from Excel and share them with students by link. Free to play in the browser, with no student accounts.</p>
   <noscript><p>Please turn on JavaScript to use Quizziee.</p></noscript>
 </main>
-<button type="button" id="theme-toggle"></button>
+<button type="button" id="theme-toggle" popovertarget="theme-menu">🎨 Theme</button>
+<div id="theme-menu" popover><strong>Pick a theme</strong></div>
 <script src="sheet-script.js"></script>
 <script src="app.js"></script>
 </body>
